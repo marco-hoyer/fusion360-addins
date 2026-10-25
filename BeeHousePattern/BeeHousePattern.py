@@ -20,8 +20,8 @@ while respecting the spacing rules. The hemispherical pockets are allowed to
 overlap a bit on purpose (POCKET_OVERLAP); the actual bores themselves stay
 separated by HOLE_GAP so they don't merge into each other. On top of that, a
 minimum rim of material between each pocket and the edge applies
-(EDGE_RIM); the outermost holes are placed as an even row along the edge
-first, a final pass fills any leftover gaps.
+(EDGE_RIM); the outermost holes are placed as a row along the edge first
+(slightly irregular, EDGE_JITTER), a final pass fills any leftover gaps.
 
 INSTALLATION / RUNNING:
 1. Fusion 360 -> UTILITIES -> ADD-INS -> "Scripts and Add-Ins" (Shift+S)
@@ -85,8 +85,11 @@ MIN_SPACING    = 0.3    # absolute lower bound for the center-to-center distance
                          # net, only kicks in if POCKET_OVERLAP/HOLE_GAP would give a smaller value)
 
 EDGE_RIM = 0.3       # minimum material between a pocket's rim and the edge of the
-                      # outline/face. Holes along the edge are placed exactly at this
-                      # distance, so the border row runs evenly along the outline.
+                      # outline/face.
+EDGE_JITTER = 0.3    # holes of the border row sit between EDGE_RIM and
+                      # EDGE_RIM + EDGE_JITTER away from the edge (random per hole),
+                      # so the row follows the outline without looking ruler-straight.
+                      # 0 = all border holes exactly at EDGE_RIM.
 
 MAX_POINTS               = None   # None = as many as fit; otherwise e.g. 30
 SAMPLES_PER_ACTIVE_POINT = 60     # Poisson-disc parameter: attempts per active point
@@ -381,13 +384,15 @@ def _point_valid(cand, samples, boundaryLoops):
 
 def _place_border_row(sampleSet):
     """Walks along every loop of the outline and places holes so their
-    pocket rim sits exactly EDGE_RIM away from the edge - this gives an even
-    row along the border instead of a ragged edge with gaps."""
+    pocket rim sits EDGE_RIM to EDGE_RIM + EDGE_JITTER away from the edge -
+    this gives a row that follows the border closely (no gaps at the edge)
+    but with a slightly irregular inward offset per hole."""
     placed = []
     # The size of the next hole is chosen once and kept until it fits -
     # otherwise small holes would win most spots (they fit earlier while
     # walking along the edge) and the border would get mostly small bores.
     holeR, pocketR = _random_hole_radii()
+    jitter = random.uniform(0.0, EDGE_JITTER)
     for poly in sampleSet.boundaryLoops:
         n = len(poly)
         for i in range(n):
@@ -403,7 +408,7 @@ def _place_border_row(sampleSet):
                     return placed
                 t = k * segLen / steps
                 bx, by = x1 + ux * t, y1 + uy * t
-                offset = pocketR + EDGE_RIM + 1e-6
+                offset = pocketR + EDGE_RIM + jitter + 1e-6
                 # The inside of the outline is on one of the two normals
                 for nx, ny in ((-uy, ux), (uy, -ux)):
                     cand = (bx + nx * offset, by + ny * offset, holeR, pocketR)
@@ -411,6 +416,7 @@ def _place_border_row(sampleSet):
                         sampleSet.add(cand)
                         placed.append(cand)
                         holeR, pocketR = _random_hole_radii()
+                        jitter = random.uniform(0.0, EDGE_JITTER)
                         break
     return placed
 

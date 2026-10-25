@@ -225,7 +225,7 @@ class GeneratePointsTests(unittest.TestCase):
 
     def test_border_row_hugs_the_edge(self):
         # Along each side of the square there must be a hole every few cm
-        # whose pocket sits right at the rim distance - no gaps at the edges.
+        # whose pocket sits within the rim + jitter distance - no gaps at the edges.
         random.seed(11)
         points = bhp._generate_points(0.0, 10.0, 0.0, 10.0, [SQUARE])
         maxPocketD = bhp.HOLE_DIAMETER_MAX + bhp.POCKET_EXTRA_DIAMETER
@@ -233,7 +233,8 @@ class GeneratePointsTests(unittest.TestCase):
             for (bx, by) in [(t, 0.0), (t, 10.0), (0.0, t), (10.0, t)]:
                 near = [p for p in points
                         if math.hypot(p[0] - bx, p[1] - by) < maxPocketD + bhp.EDGE_RIM
-                        and bhp._dist_to_boundary(p[0], p[1], [SQUARE]) < p[3] + bhp.EDGE_RIM + 0.01]
+                        and bhp._dist_to_boundary(p[0], p[1], [SQUARE])
+                        < p[3] + bhp.EDGE_RIM + bhp.EDGE_JITTER + 0.01]
                 self.assertTrue(near, f"no border hole near edge point {(bx, by)}")
 
     def test_respects_inner_hole_as_forbidden_area(self):
